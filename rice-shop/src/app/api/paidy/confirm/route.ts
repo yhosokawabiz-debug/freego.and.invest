@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { notifyOrderEvent } from "@/lib/notify";
 import { paidy } from "@/lib/paidy";
 
 const bodySchema = z.object({ orderId: z.string().min(1), paymentId: z.string().regex(/^pay_[A-Za-z0-9_-]+$/) });
@@ -36,5 +37,6 @@ export async function POST(req: Request) {
     where: { id: order.id },
     data: { status: "paid", paymentMethod: "paidy", paymentReference: paymentId },
   });
+  after(() => notifyOrderEvent(order.id, "order_paid").catch((err) => console.error("notify failed", err)));
   return NextResponse.json({ orderId });
 }

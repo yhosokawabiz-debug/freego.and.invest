@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { prisma } from "@/lib/db";
+import { notifyOrderEvent, type NotificationKind } from "@/lib/notify";
 import { newOrderNumber } from "@/lib/order-number";
 import { stripe } from "@/lib/stripe";
 
@@ -45,6 +46,11 @@ export async function POST(req: Request) {
   return NextResponse.json({ received: true });
 }
 
+/** レスポンスを返した後に通知を送る（Webhook の応答を遅らせない） */
+function notifyLater(orderId: string, kind: NotificationKind) {
+  after(() => notifyOrderEvent(orderId, kind).catch((err) => console.error("notify failed", kind, err)));
+}
+
 async function paymentMethodType(pi: Stripe.PaymentIntent): Promise<string | null> {
   if (!pi.payment_method) return null;
   if (typeof pi.payment_method !== "string") return pi.payment_method.type;
@@ -54,10 +60,13 @@ async function paymentMethodType(pi: Stripe.PaymentIntent): Promise<string | nul
 async function recordPaymentMethod(pi: Stripe.PaymentIntent) {
   const orderId = pi.metadata.orderId;
   if (!orderId) return;
-  await prisma.order.updateMany({
+  const method = await paymentMethodType(pi);
+  const { count } = await prisma.order.updateMany({
     where: { id: orderId, status: { in: ["pending", "awaiting_payment"] } },
-    data: { paymentMethod: await paymentMethodType(pi) },
+    data: { paymentMethod: method },
   });
+  // コンビニ・銀行振込は「受付（入金待ち）」の時点で一度知らせる
+  if (count > 0 && (method === "konbini" || method === "customer_balance")) notifyLater(orderId, "order_received");
 }
 
 async function onPaymentIntentSucceeded(pi: Stripe.PaymentIntent) {
@@ -65,7 +74,7 @@ async function onPaymentIntentSucceeded(pi: Stripe.PaymentIntent) {
   const orderId = pi.metadata.orderId;
   if (!orderId) return;
   const order = await prisma.order.findUnique({ where: { id: orderId } });
-  if (!order || order.status === "paid") return;
+  if (!order || order.status === "paid" || order.status === "shipped") return;
   if (pi.amount_received !== order.total) {
     console.error("amount mismatch", order.orderNumber, pi.amount_received, order.total);
     return;
@@ -74,6 +83,7 @@ async function onPaymentIntentSucceeded(pi: Stripe.PaymentIntent) {
     where: { id: orderId },
     data: { status: "paid", paymentMethod: await paymentMethodType(pi) },
   });
+  notifyLater(orderId, "order_paid");
 }
 
 async function markFailed(orderId: string | undefined) {
@@ -90,10 +100,11 @@ async function onInvoicePaid(invoice: Stripe.Invoice) {
   if (!details || !orderId) return;
 
   if (invoice.billing_reason === "subscription_create") {
-    await prisma.order.updateMany({
-      where: { id: orderId, status: { not: "paid" } },
+    const { count } = await prisma.order.updateMany({
+      where: { id: orderId, status: { notIn: ["paid", "shipped"] } },
       data: { status: "paid", paymentMethod: "card" },
     });
+    if (count > 0) notifyLater(orderId, "order_paid");
     return;
   }
 
@@ -110,8 +121,11 @@ async function onInvoicePaid(invoice: Stripe.Invoice) {
     console.error("subscription renewal amount mismatch", invoice.id, subtotal, invoice.amount_paid);
   }
 
-  const { id: _id, orderNumber: _n, createdAt: _c, updatedAt: _u, items: _i, ...rest } = original;
-  await prisma.order.create({
+  const {
+    id: _id, orderNumber: _n, createdAt: _c, updatedAt: _u, items: _i,
+    carrier: _ca, trackingNumber: _t, shippedAt: _s, ...rest
+  } = original;
+  const renewal = await prisma.order.create({
     data: {
       ...rest,
       orderNumber: newOrderNumber(),
@@ -126,4 +140,5 @@ async function onInvoicePaid(invoice: Stripe.Invoice) {
       },
     },
   });
+  notifyLater(renewal.id, "order_paid");
 }

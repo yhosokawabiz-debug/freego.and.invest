@@ -16,6 +16,10 @@ Next.js (App Router) + Stripe + Paidy で構築した米の通販サイトです
   | あと払い（ペイディ） | Paidy | 通常購入のみ |
   | NP後払い（請求書） | ネットプロテクションズ | **契約後に API 実装が必要**（`src/lib/np-atobarai.ts`）。上限 55,000 円 |
 - 特定商取引法に基づく表記ページ（`【要記入】` を公開前に埋めること）
+- 管理画面 `/admin`（Basic 認証）：注文一覧・検索・CSV 出力、注文詳細、発送登録（お客様へ発送メール）、キャンセル
+- 注文通知：新規注文・入金確認・発送のたびに、店舗へメール / Slack / LINE、お客様へメール
+
+本番公開の手順は [`docs/go-live.md`](docs/go-live.md) を参照。
 
 金額は必ずサーバー側（`src/lib/catalog.ts`）で再計算し、クライアントから送られた金額は使いません。
 
@@ -25,7 +29,8 @@ Next.js (App Router) + Stripe + Paidy で構築した米の通販サイトです
 cd rice-shop
 npm install
 cp .env.example .env   # 各キーを設定
-npx prisma db push     # SQLite の DB を作成
+# PostgreSQL を用意して .env の DATABASE_URL を設定（例: docker run -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16）
+npx prisma migrate dev # テーブルを作成
 npm run dev            # http://localhost:3000
 ```
 
@@ -64,7 +69,5 @@ npm run dev            # http://localhost:3000
 
 ## 本番公開前の TODO
 
-- DB を PostgreSQL 等に変更（`prisma/schema.prisma` の `provider`）
-- 注文確認メール送信、管理画面（受注一覧・発送登録）
 - 定期便のマイページ（スキップ・解約・カード変更 → Stripe Customer Portal が簡単）
 - 特商法表記・プライバシーポリシーの記入、商品画像

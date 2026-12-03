@@ -33,7 +33,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
 .muted { color: var(--muted); font-size: 0.9rem; }
 .price { font-size: 1.25rem; font-weight: 700; }
 
-.btn { display: inline-block; border: 0; border-radius: 8px; padding: 12px 20px; font-size: 1rem; cursor: pointer; background: var(--accent); color: var(--accent-text); text-decoration: none; text-align: center; }
+.btn { white-space: nowrap; display: inline-block; border: 0; border-radius: 8px; padding: 12px 20px; font-size: 1rem; cursor: pointer; background: var(--accent); color: var(--accent-text); text-decoration: none; text-align: center; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
 .btn-block { display: block; width: 100%; }

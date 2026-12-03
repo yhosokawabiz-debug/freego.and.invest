@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -31,9 +31,15 @@ model Order {
   deliveryDate         String?
   deliveryTimeSlot     String?
   note                 String?
+  carrier              String? // yamato | sagawa | japanpost
+  trackingNumber       String?
+  shippedAt            DateTime?
   items                OrderItem[]
+  notifications        Notification[]
   createdAt            DateTime    @default(now())
   updatedAt            DateTime    @updatedAt
+
+  @@index([status, createdAt])
 }
 
 model OrderItem {
@@ -53,4 +59,15 @@ model OrderItem {
 model ProcessedEvent {
   id        String   @id
   createdAt DateTime @default(now())
+}
+
+// 通知の送信記録。(orderId, kind) の一意制約で二重送信を防ぐ
+model Notification {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind      String // order_received | order_paid | order_shipped
+  createdAt DateTime @default(now())
+
+  @@unique([orderId, kind])
 }

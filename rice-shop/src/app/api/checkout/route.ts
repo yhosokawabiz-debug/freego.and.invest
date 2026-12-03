@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { CartError, quoteCart, type Quote } from "@/lib/catalog";
 import { checkoutSchema, isValidDeliveryDate, type CheckoutInput } from "@/lib/checkout-schema";
 import { prisma } from "@/lib/db";
 import { isNpAtobaraiConfigured, registerTransaction } from "@/lib/np-atobarai";
+import { notifyOrderEvent } from "@/lib/notify";
 import { newOrderNumber } from "@/lib/order-number";
 import { unavailableReason } from "@/lib/payment-methods";
 import { ensureStripeProduct, stripe } from "@/lib/stripe";
@@ -246,5 +247,6 @@ async function startNpAtobarai(order: OrderWithItems) {
     where: { id: order.id },
     data: { status: "awaiting_payment", paymentMethod: "np_atobarai", paymentReference: result.transactionId },
   });
+  after(() => notifyOrderEvent(order.id, "order_received").catch((err) => console.error("notify failed", err)));
   return { orderId: order.id, mode: "np_atobarai" };
 }

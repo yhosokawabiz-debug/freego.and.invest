@@ -25,15 +25,16 @@
 > Claude Code への指示：
 > `docs/requirements.md` と添付の商品情報をもとに `src/lib/catalog.ts` の PRODUCTS を本番の商品に置き換えて。商品画像は `public/products/` に置いて表示できるようにして。価格ロジックを変える場合は catalog.test.ts も更新して。
 
-### [ ] 1-2. 注文確認メール
+### [x] 1-2. 注文確認メール・店舗通知（Resend / Slack / LINE）
 > Claude Code への指示：
 > Resend を使って、注文受付・支払い完了・発送完了のメールを送れるようにして。テンプレートは日本語で、注文番号・商品・金額・お届け日時・支払い方法ごとの案内（コンビニ番号や振込先は Stripe の情報から）を含めて。送信は Webhook／Paidy 確定のタイミングで、二重送信しないように。
 
-### [ ] 1-3. 管理画面（受注一覧・発送登録）
+### [x] 1-3. 管理画面（受注一覧・発送登録）
+※ ヤマト B2 クラウド形式の送り状 CSV は未対応（汎用 CSV のみ）
 > Claude Code への指示：
 > `/admin` に管理画面を作って。ログインは環境変数で設定した管理者のみ（Basic 認証か Auth.js のメールリンクで十分）。機能は ①注文一覧（ステータス・支払い方法・お届け日で絞り込み）②注文詳細 ③精米済み・発送済みへのステータス変更と追跡番号入力 ④ヤマト B2 クラウド用の送り状 CSV 出力。発送済みにしたら発送メールを送って。
 
-### [ ] 1-4. 本番環境（PostgreSQL + Vercel）
+### [x] 1-4. 本番環境（PostgreSQL + Vercel）→ 手順は `docs/go-live.md`
 > Claude Code への指示：
 > Prisma の provider を PostgreSQL に切り替えて、マイグレーションを `prisma migrate` 運用に変えて。Vercel にデプロイする手順と、必要な環境変数・Stripe Webhook の登録手順を README にまとめて。
 
